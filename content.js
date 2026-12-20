@@ -6,6 +6,7 @@ let currentVideoId = getVideoId(location.href);
 let wasAutoPaused = false;
 let lastVideo = null;
 let lastUrl = location.href;
+let musicState = { music: false, keepPlaying: false }; // this tab's Music tab state (lib/music-tab.js)
 const hiddenAttribute = 'data-browser-buddy-hidden';
 let hiddenNodes = [];
 
@@ -38,6 +39,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'AMAZON_CART_STATUS') sendResponse({ found: amazonCartSidebarFound() });
   if (message.type === 'GET_TAB_STATUS') sendResponse(tabStatus());
   if (message.type === 'CLEAR_TOUCH') { clearTouch(message.setting); sendResponse(true); }
+  if (message.type === 'MUSIC_TAB_UPDATED') setMusicState(message);
   if (message.type === 'ONE_VIDEO_PAUSE') sendResponse(oneVideoPause());
   if (message.type === 'ONE_VIDEO_RESUME') {
     oneVideoResume().then(sendResponse, () => sendResponse(false));
@@ -133,13 +135,25 @@ function applySettings() {
   noteNavigation();
   const video = videoElement();
   if (!video || speedTracker.isTouched('speed')) return;
-  if (Math.abs(video.playbackRate - playbackSpeed) > .01) {
+  const speed = BrowserBuddy.musicTab.targetSpeed(playbackSpeed, musicState);
+  if (Math.abs(video.playbackRate - speed) > .01) {
     // A rate the user just picked can be seen here before its ratechange event fires.
     if (userJustActed() && speedTracker.observe('speed', video.playbackRate, Date.now(), { userInitiated: true }) === 'touched') return;
-    video.playbackRate = playbackSpeed;
+    video.playbackRate = speed;
   }
-  speedTracker.applied('speed', playbackSpeed, Date.now());
+  speedTracker.applied('speed', speed, Date.now());
 }
+
+// Music tab: this tab plays at 1x (and with Keep playing, isn't paused by Browser Buddy). The
+// service worker owns the state; ask on load, and it pushes changes. Switching music on or off is
+// newer than any speed picked in the player, so it ends that touch, like "Use Browser Buddy setting".
+function setMusicState(next) {
+  const state = { music: !!next?.music, keepPlaying: !!next?.music && !!next?.keepPlaying };
+  if (state.music !== musicState.music) { speedTracker.clear('speed'); lastUserInput = -Infinity; }
+  musicState = state;
+  applySettings();
+}
+if (isYoutubePage) chrome.runtime.sendMessage({ type: 'GET_MUSIC_TAB' }, (reply) => { if (!chrome.runtime.lastError && reply) setMusicState(reply); });
 
 // One video at a time: report this tab's audible playback to the service worker, which pauses
 // and resumes tabs (lib/one-video.js). Tutorial mode wins: while it's on, this stands down.
