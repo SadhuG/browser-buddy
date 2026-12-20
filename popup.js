@@ -1,6 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const BB = globalThis.BrowserBuddy;
-const state = { settings: BB.settings.normalizeSettings({}), tabStatus: null, editingPresetId: null, renamingPresetId: null, savePromptDismissed: false, scopeAll: false, tabs: [], groups: [], undoTabs: [], undoTimer: null, justClosed: false, closedRows: [] };
+const state = { settings: BB.settings.normalizeSettings({}), tabStatus: null, editingPresetId: null, renamingPresetId: null, savePromptDismissed: false, scopeAll: false, tabs: [], groups: [], undoTabs: [], undoTimer: null, justClosed: false, closedRows: [], music: { tabId: null, music: false, keepPlaying: false } };
 const UNDO_MS = 8000;
 const FOLD_MS = 180;
 
@@ -10,7 +10,7 @@ async function init() {
   bindNavigation();
   bindYoutubeControls();
   bindTabControls();
-  await Promise.all([loadYoutubeState(), loadVideoSettings(), loadAmazonCartState(), loadTabStatus()]);
+  await Promise.all([loadYoutubeState(), loadVideoSettings(), loadAmazonCartState(), loadTabStatus(), loadMusicTab()]);
 }
 
 function bindNavigation() {
@@ -30,6 +30,8 @@ function bindYoutubeControls() {
   $('#btnMinus').addEventListener('click', () => updateSpeed(Number(slider.value) - .05));
   $('#btnPlus').addEventListener('click', () => updateSpeed(Number(slider.value) + .05));
   document.querySelectorAll('.presets button').forEach((button) => button.addEventListener('click', () => updateSpeed(Number(button.dataset.speed))));
+  $('#musicToggle').addEventListener('click', () => setMusicTab({ music: !state.music.music, keepPlaying: false }));
+  $('#keepPlaying').addEventListener('change', (event) => setMusicTab({ music: true, keepPlaying: event.target.checked }));
   $('#tutorialMode').addEventListener('change', saveTutorialPreference);
   $('#subscriptionCleanMode').addEventListener('change', saveSubscriptionPreference);
   $('#oneVideoAtATime').addEventListener('change', (event) => saveSettings({ oneVideoAtATime: event.target.checked }));
@@ -465,7 +467,7 @@ async function useBrowserBuddySetting(setting) {
   if (state.tabStatus?.touched) delete state.tabStatus.touched[setting];
   renderStatus();
   const screen = document.querySelector('.yt-screen:not([hidden])');
-  (screen ? screen.querySelector('.back-link') : $('#speedSlider')).focus();
+  (screen ? screen.querySelector('.back-link') : $('.speed-body').hidden ? $('#musicToggle') : $('#speedSlider')).focus();
   try { await chrome.tabs.sendMessage(tabId, { type: 'CLEAR_TOUCH', setting }); } catch (_) { /* the tab went away */ }
 }
 
@@ -492,15 +494,44 @@ function updateSpeedUI(speed) {
   $('#speedSlider').value = speed;
   $('#speedValue').textContent = speed.toFixed(2);
   $('.speed-bar').style.setProperty('--pct', (speed - .25) / 3.75);
-  const delta = Math.round((speed - 1) * 100);
-  const chip = $('#speedDelta');
-  chip.textContent = delta ? `${delta > 0 ? '+' : '−'}${Math.abs(delta)}%` : 'normal';
-  chip.classList.toggle('is-hot', !!delta);
+  $('#musicOthers').textContent = `Other tabs keep ${speed.toFixed(2)}×.`;
   document.querySelectorAll('.presets button').forEach((button) => {
     const active = Number(button.dataset.speed) === speed;
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-pressed', String(active));
   });
+}
+// Music tab (lib/music-tab.js): this browser tab plays at 1x, optionally kept playing. The service
+// worker owns the per-tab state; the popup reads it from session storage and changes it by message.
+async function loadMusicTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const onYoutube = !!tab && /^https:\/\/(www|m)\.youtube\.com\//.test(tab.url || '');
+  const { musicTabs } = onYoutube ? await chrome.storage.session.get('musicTabs') : {};
+  state.music = { tabId: onYoutube ? tab.id : null, ...BB.musicTab.stateFor(musicTabs, tab?.id) };
+  renderMusicTab();
+}
+function renderMusicTab() {
+  const { tabId, music, keepPlaying } = state.music;
+  const on = tabId !== null && music;
+  $('#musicToggle').hidden = tabId === null;
+  $('#musicToggle').textContent = on ? 'Use my speed' : '♪ Music tab';
+  $('#speedTitle').textContent = on ? '♪ Music' : 'Playback speed';
+  $('.speed-body').hidden = on;
+  $('#musicBody').hidden = !on;
+  $('#keepPlayingRow').hidden = !on;
+  $('#keepPlaying').checked = on && keepPlaying;
+}
+async function setMusicTab({ music, keepPlaying }) {
+  const { tabId } = state.music;
+  if (tabId === null) return;
+  const before = { ...state.music };
+  Object.assign(state.music, { music, keepPlaying: music && keepPlaying });
+  renderMusicTab();
+  let reply = null;
+  try { reply = await chrome.runtime.sendMessage({ type: 'SET_MUSIC_TAB', tabId, music, keepPlaying }); } catch (_) { /* worker unreachable */ }
+  // Not stored: show what the tab still has.
+  Object.assign(state.music, reply || before);
+  renderMusicTab();
 }
 // Through saveSettings so the One video row (which Tutorial mode overrides) updates at once.
 async function saveTutorialPreference(event) {

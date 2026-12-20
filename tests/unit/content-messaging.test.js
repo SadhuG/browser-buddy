@@ -10,10 +10,10 @@ test('content replies through the callback on browsers that ignore returned prom
     URL,
     clearTimeout,
     location: new URL('https://www.youtube.com/watch?v=test'),
-    BrowserBuddy: { settings: require('../../lib/settings'), touch: require('../../lib/touch') },
+    BrowserBuddy: { settings: require('../../lib/settings'), touch: require('../../lib/touch'), musicTab: require('../../lib/music-tab') },
     chrome: {
       storage: { local: { get() {} }, onChanged: { addListener() {} } },
-      runtime: { onMessage: { addListener(fn) { listener = fn; } } },
+      runtime: { onMessage: { addListener(fn) { listener = fn; } }, sendMessage() {} },
     },
     document: { addEventListener() {}, querySelectorAll: () => [] },
     window: { addEventListener() {} },

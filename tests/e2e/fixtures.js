@@ -6,7 +6,8 @@ const extensionPath = path.resolve(__dirname, '../..');
 const test = base.extend({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
+      // BB_CHANNEL=msedge runs the same tests in installed Microsoft Edge (e.g. npm run test:live).
+      channel: process.env.BB_CHANNEL || 'chromium',
       // Tests start videos with play() from page scripts, which has no user gesture.
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, '--autoplay-policy=no-user-gesture-required'],
     });

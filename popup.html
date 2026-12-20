@@ -27,8 +27,8 @@
         <div id="youtubeHome" class="view-stack">
         <article class="panel">
           <div class="panel-head">
-            <p class="crumb"><span>YouTube</span><span class="crumb-sep">/</span><b>Playback speed</b></p>
-            <span id="speedDelta" class="chip">normal</span>
+            <p class="crumb"><span>YouTube</span><span class="crumb-sep">/</span><b id="speedTitle">Playback speed</b></p>
+            <button id="musicToggle" class="mode-link" type="button" hidden>♪ Music tab</button>
           </div>
           <div class="note-slot" data-slot="speed"></div>
           <div class="speed-body">
@@ -45,6 +45,15 @@
               <div class="bar-scale" aria-hidden="true"><span style="--at:0">0.25×</span><span style="--at:.2">1×</span><span style="--at:.4667">2×</span><span style="--at:.7333">3×</span><span style="--at:1">4×</span></div>
             </div>
             <div class="presets" aria-label="Speed presets"><button data-speed="1" type="button">1×</button><button data-speed="1.15" type="button">1.15×</button><button data-speed="1.25" type="button">1.25×</button><button data-speed="1.35" type="button">1.35×</button><button data-speed="1.5" type="button">1.5×</button></div>
+          </div>
+          <div id="musicBody" class="music-body" hidden>
+            <p class="label">This tab</p>
+            <p class="speed-value">1.00×</p>
+            <p id="musicOthers" class="label"></p>
+          </div>
+          <div id="keepPlayingRow" class="setting-row music-row" hidden>
+            <div class="row-text"><h2 id="keepPlayingTitle">Keep playing</h2><p id="keepPlayingDescription">Don't pause when you leave this tab or start another video.</p></div>
+            <label class="toggle"><input id="keepPlaying" type="checkbox" aria-labelledby="keepPlayingTitle" aria-describedby="keepPlayingDescription"><span class="toggle-off">off</span><span class="toggle-on">on</span></label>
           </div>
         </article>
 
@@ -268,6 +277,7 @@
     <script src="lib/caption-track.js"></script>
     <script src="lib/audio-track.js"></script>
     <script src="lib/presets.js"></script>
+    <script src="lib/music-tab.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

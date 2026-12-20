@@ -78,6 +78,11 @@ body.is-tool-open #tabs { flex:1; min-height:0; }
 .presets button { height:30px; border:0; border-left:1px solid var(--line); background:transparent; font-size:11px; }
 .presets button:first-child { border-left:0; }
 .presets button:hover { background:var(--raised); }
+/* Music tab: the header button switches this tab between your speed and 1x; music mode swaps the speed body. */
+.mode-link { padding:3px 6px; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:10px; line-height:12px; }
+.mode-link:hover { background:var(--raised); color:var(--text); }
+.music-body { display:flex; flex-direction:column; gap:6px; padding:16px 14px; border-top:1px solid var(--line); }
+.music-row { border-top:1px solid var(--line); }
 .presets button.is-active { background:var(--accent); color:#fff; font-weight:600; }
 
 /* Setting rows and toggles */
