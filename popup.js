@@ -467,7 +467,7 @@ async function useBrowserBuddySetting(setting) {
   if (state.tabStatus?.touched) delete state.tabStatus.touched[setting];
   renderStatus();
   const screen = document.querySelector('.yt-screen:not([hidden])');
-  (screen ? screen.querySelector('.back-link') : $('#speedSlider')).focus();
+  (screen ? screen.querySelector('.back-link') : $('.speed-body').hidden ? $('#musicToggle') : $('#speedSlider')).focus();
   try { await chrome.tabs.sendMessage(tabId, { type: 'CLEAR_TOUCH', setting }); } catch (_) { /* the tab went away */ }
 }
 
@@ -524,10 +524,14 @@ function renderMusicTab() {
 async function setMusicTab({ music, keepPlaying }) {
   const { tabId } = state.music;
   if (tabId === null) return;
+  const before = { ...state.music };
   Object.assign(state.music, { music, keepPlaying: music && keepPlaying });
   renderMusicTab();
-  const reply = await chrome.runtime.sendMessage({ type: 'SET_MUSIC_TAB', tabId, music, keepPlaying });
-  if (reply) { Object.assign(state.music, reply); renderMusicTab(); }
+  let reply = null;
+  try { reply = await chrome.runtime.sendMessage({ type: 'SET_MUSIC_TAB', tabId, music, keepPlaying }); } catch (_) { /* worker unreachable */ }
+  // Not stored: show what the tab still has.
+  Object.assign(state.music, reply || before);
+  renderMusicTab();
 }
 // Through saveSettings so the One video row (which Tutorial mode overrides) updates at once.
 async function saveTutorialPreference(event) {

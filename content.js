@@ -7,6 +7,9 @@ let wasAutoPaused = false;
 let lastVideo = null;
 let lastUrl = location.href;
 let musicState = { music: false, keepPlaying: false }; // this tab's Music tab state (lib/music-tab.js)
+// On YouTube the worker's answer must come first: until then this tab neither sets a speed nor
+// reports to One video at a time, so a music tab never plays fast or pauses another tab while loading.
+let musicKnown = !/(^|\.)youtube\.com$/.test(location.hostname);
 const hiddenAttribute = 'data-browser-buddy-hidden';
 let hiddenNodes = [];
 
@@ -134,7 +137,7 @@ function noteNavigation() { const key = currentVideoKey(); if (key !== lastVideo
 function applySettings() {
   noteNavigation();
   const video = videoElement();
-  if (!video || speedTracker.isTouched('speed')) return;
+  if (!video || !musicKnown || speedTracker.isTouched('speed')) return;
   const speed = BrowserBuddy.musicTab.targetSpeed(playbackSpeed, musicState);
   if (Math.abs(video.playbackRate - speed) > .01) {
     // A rate the user just picked can be seen here before its ratechange event fires.
@@ -151,20 +154,22 @@ function setMusicState(next) {
   const state = { music: !!next?.music, keepPlaying: !!next?.music && !!next?.keepPlaying };
   if (state.music !== musicState.music) { speedTracker.clear('speed'); lastUserInput = -Infinity; }
   const wasActive = oneVideoActive();
-  musicState = state;
+  musicState = state; musicKnown = true;
   applySettings();
-  // Opting out while the worker knows this tab: it's done here, so a video waiting on it comes back
-  // and this tab leaves the queue. Opting back in reports a video that's already playing.
-  if (wasActive && !oneVideoActive() && documentReported) chrome.runtime.sendMessage({ type: 'ONE_VIDEO_EVENT', event: 'left' }).catch(() => {});
+  // Opting out: this tab is done with One video at a time, so a video waiting on it comes back and
+  // it leaves the queue. Sent even if this page reported nothing: the worker may still hold the
+  // previous page in this tab as playing (for a tab it doesn't know, it does nothing).
+  if (wasActive && !oneVideoActive()) chrome.runtime.sendMessage({ type: 'ONE_VIDEO_EVENT', event: 'left' }).catch(() => {});
+  // Opting back in (or the first answer on load) reports a video that's already playing.
   syncOneVideo();
 }
-if (isYoutubePage) chrome.runtime.sendMessage({ type: 'GET_MUSIC_TAB' }, (reply) => { if (!chrome.runtime.lastError && reply) setMusicState(reply); });
+if (isYoutubePage) chrome.runtime.sendMessage({ type: 'GET_MUSIC_TAB' }, (reply) => setMusicState(!chrome.runtime.lastError && reply ? reply : musicState));
 
 // One video at a time: report this tab's audible playback to the service worker, which pauses
 // and resumes tabs (lib/one-video.js). Tutorial mode wins: while it's on, this stands down.
 // Keep playing in a music tab opts this tab out entirely: it neither pauses nor gets paused.
 const keepsPlaying = () => musicState.music && musicState.keepPlaying;
-const oneVideoActive = () => isYoutubePage && settings.oneVideoAtATime && !settings.tutorialMode && !keepsPlaying();
+const oneVideoActive = () => isYoutubePage && musicKnown && settings.oneVideoAtATime && !settings.tutorialMode && !keepsPlaying();
 const isAudible = (video) => !video.muted && video.volume > 0;
 let reportedVideo = null; // the video this tab reported as started; null when not playing
 let endedTimer = null;
@@ -263,6 +268,7 @@ function syncOneVideo() {
   if (playing && playing !== reportedVideo) { reportedVideo = playing; reportOneVideo('started'); }
 }
 function oneVideoPause() {
+  if (keepsPlaying()) return true; // a stale pause from before this tab opted out
   const video = reportedVideo || [...document.querySelectorAll('video')].find((v) => !v.paused && isAudible(v));
   // The worker already moved on to the other tab: this pause isn't the user's.
   reportedVideo = null;

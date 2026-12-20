@@ -81,3 +81,25 @@ test('another tab shows normal mode', async ({ context, popup }) => {
   await expect(popup.locator('#speedTitle')).toHaveText('Playback speed');
   await expect(popup.locator('#musicToggle')).toHaveText('♪ Music tab');
 });
+
+test('use browser buddy setting keeps keyboard focus in music mode', async ({ context, popup }) => {
+  const page = await popupOnVideo(context, popup);
+  await popup.locator('#musicToggle').click();
+  await expect(popup.locator('#speedTitle')).toHaveText('♪ Music');
+  await page.click('video');
+  await page.evaluate(() => { document.querySelector('video').playbackRate = 2; });
+  await openPopupForTab(popup, page);
+  const note = popup.locator('.touch-note[data-setting=speed]');
+  await expect(note).toContainText('This video: 2× set in player');
+  await note.locator('.use-bb-setting').click();
+  await expect(popup.locator('#musicToggle')).toBeFocused();
+});
+
+test('a music change the worker did not store leaves the popup unchanged', async ({ context, popup }) => {
+  await popupOnVideo(context, popup);
+  await popup.evaluate(() => { chrome.runtime.sendMessage = () => Promise.resolve(null); });
+  await popup.locator('#musicToggle').click();
+  await expect(popup.locator('#speedTitle')).toHaveText('Playback speed');
+  await expect(popup.locator('#musicToggle')).toHaveText('♪ Music tab');
+  await expect(popup.locator('.speed-body')).toBeVisible();
+});

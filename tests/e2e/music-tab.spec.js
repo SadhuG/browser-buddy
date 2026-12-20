@@ -166,3 +166,42 @@ test.describe('keep playing', () => {
     });
   });
 });
+
+test.describe('keep playing across reloads', () => {
+  test.beforeEach(async ({ popup }) => { await setSetting(popup, 'oneVideoAtATime', true); });
+  const open = (context, id) => openStubVideo(context, { id, config: { media: { seconds: 30 } } });
+  const play = (page) => page.evaluate(() => document.querySelector('video').play());
+  const isPlaying = (page) => page.evaluate(() => !document.querySelector('video').paused);
+  const countPauses = (page) => page.evaluate(() => { window.__pauses = 0; document.querySelector('video').addEventListener('pause', () => { window.__pauses++; }); });
+
+  test('a keep playing tab that starts right after a reload never pauses another video', async ({ context, popup }) => {
+    const b = await open(context, 'b1');
+    await play(b);
+    await expect.poll(() => isPlaying(b)).toBe(true);
+    await countPauses(b);
+    const a = await open(context, 'a1');
+    await setMusic(popup, await tabId(popup, 'a1'), true, true);
+    await a.addInitScript(() => document.addEventListener('loadedmetadata', (e) => e.target.play().catch(() => {}), true));
+    await a.reload();
+    await expect.poll(() => isPlaying(a)).toBe(true);
+    await a.waitForTimeout(1500);
+    expect(await isPlaying(b)).toBe(true);
+    expect(await b.evaluate(() => window.__pauses)).toBe(0);
+  });
+
+  test('a tab reloaded and then set to keep playing is not paused by its old page', async ({ context, popup }) => {
+    const a = await open(context, 'a1');
+    await play(a);
+    await expect.poll(() => isPlaying(a)).toBe(true);
+    await a.waitForTimeout(300);
+    await a.reload();
+    await setMusic(popup, await tabId(popup, 'a1'), true, true);
+    await play(a);
+    await expect.poll(() => isPlaying(a)).toBe(true);
+    const c = await open(context, 'c1');
+    await play(c);
+    await expect.poll(() => isPlaying(c)).toBe(true);
+    await c.waitForTimeout(1500);
+    expect(await isPlaying(a)).toBe(true);
+  });
+});
