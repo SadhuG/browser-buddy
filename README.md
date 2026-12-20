@@ -15,6 +15,7 @@ It is designed as a toolbar popup for Chrome and Microsoft Edge, with a monospac
 The YouTube tab shows playback speed, one summary row each for Resolution, Audio and Captions, and the Tutorial mode, One video at a time and Subscription clean switches. Each row shows its current setting; select it to open its screen, and **← YouTube** to come back.
 
 - Playback speed from 0.25× to 4×, with quick presets. A speed you pick in YouTube's own player holds for that video; the next video uses Browser Buddy's speed again.
+- **♪ Music tab**: in the Playback speed panel on a YouTube tab, **♪ Music tab** makes that one browser tab play at 1×, while every other YouTube tab keeps your speed. It holds for every video you open in that tab and ends when you close it; **Use my speed** turns it off. In music mode the panel shows **Keep playing** (off by default): with it on, Tutorial mode doesn't pause that tab when you leave it, and One video at a time leaves it alone both ways. Starting a video elsewhere doesn't pause your music, and the music doesn't pause that video.
 - **Resolution** screen: a preferred resolution for every video, from 144p to 4K or Highest available. If a video doesn't offer it, the closest lower resolution plays. In the miniplayer (two steps lower) and on battery below 20% (one step lower), Browser Buddy plays a little lower automatically. A quality you pick in YouTube's own menu holds for that video.
 - **Captions** screen: always on, always off, or YouTube's choice, in your languages (English and Hindi by default; auto-translated when a video has neither). With **Style captions** on, your style, built only from YouTube's own options, is applied on every video and restored if YouTube resets it. A live preview shows it over a grey video frame. Pick one of four built-in looks (Classic, High contrast, Minimal, Large print), or set font, color, opacity, size, edge, background and window yourself; **Reset to Classic** goes back. Captions you switch off or restyle in YouTube's own player stay that way for that video. YouTube uses one caption style for all its tabs, so a style you pick in its player shows in every YouTube tab until that video ends; choosing a style in the popup, or **Use Browser Buddy setting** in any tab, switches every tab back.
 - **Presets** screen (from **Manage presets**): save the current style as your own preset, then rename, edit or delete it. Built-in looks can be edited too, and an edited one can be reset. When you've restyled captions in YouTube's player, the Captions screen offers to save that look as a preset.
@@ -73,9 +74,10 @@ Reload the extension on that page after changing source files. Refresh any alrea
 | `lib/caption-track.js` | Chooses the caption track from My languages. |
 | `lib/audio-track.js` | Reads YouTube's audio tracks and chooses one from My languages. |
 | `lib/presets.js` | Creates, renames, edits, deletes and resets caption presets. |
+| `lib/music-tab.js` | Keeps track of which browser tabs are music tabs and which of them keep playing. |
 | `lib/one-video.js` | Decides which YouTube tab to pause when another starts, and which paused tab comes back. |
 | `lib/touch.js` | Tells Browser Buddy's own changes apart from changes you make in YouTube's player, so your change holds for that video. |
-| `background.js` | Detects tab/window focus changes and notifies YouTube pages; coordinates One video at a time across tabs. |
+| `background.js` | Detects tab/window focus changes and notifies YouTube pages; coordinates One video at a time across tabs; remembers music tabs. |
 | `content.js` | Applies YouTube controls and the Amazon cart-sidebar preference, and relays settings to `page-bridge.js`. |
 | `page-bridge.js` | Runs inside YouTube pages to reach YouTube's own player controls; talks to `content.js` through window messages. |
 | `package.json`, `playwright.config.js`, `playwright.live.config.js`, `tests/` | Dev-only test tooling. The extension never loads these. |
@@ -85,7 +87,7 @@ Reload the extension on that page after changing source files. Refresh any alrea
 Browser Buddy uses:
 
 - `tabs` to list, focus, create, and close tabs for the duplicate-tab tool, and to notice when a YouTube tab closes or leaves YouTube for One video at a time.
-- `storage` to save playback speed and global preferences locally in the browser. One video at a time keeps its list of paused tabs in session storage, which the browser clears when it closes. The theme choice is kept in the popup's own local storage.
+- `storage` to save playback speed and global preferences locally in the browser. One video at a time keeps its list of paused tabs, and Music tab its list of music tabs, in session storage, which the browser clears when it closes. The theme choice is kept in the popup's own local storage.
 - YouTube and Amazon storefront host access only to run the helper on those pages. YouTube Music is excluded from the helper.
 
 The extension does not send browsing data or settings to a remote service. The popup reads tab URLs and titles while it is open to show duplicate groups. The background worker also reads tab URLs to recognize YouTube tabs and detect when they leave YouTube, even while the popup is closed. This information stays in your browser.
@@ -104,7 +106,7 @@ npm test
 
 `npm run test:live` runs `tests/live/` against real youtube.com videos (listed in `tests/live/videos.js`). It needs the network and is slower and flakier because of ads, so it runs locally only, not in CI. YouTube behavior the e2e tests can't capture is tested against a stand-in player, `tests/fixtures/youtube/stub-player.html`.
 
-Duplicate-tab removal, bulk confirmation, Undo, the Amazon cart sidebar toggle, and Subscription Clean are covered automatically. Amazon and YouTube tests run against trimmed, anonymized pages captured from the live sites in `tests/fixtures/`. After reloading the unpacked extension, still check playback speed, Tutorial Mode and One video at a time (two real videos in two tabs) on YouTube by hand, and glance at the live Subscriptions feed with Subscription Clean on.
+Duplicate-tab removal, bulk confirmation, Undo, the Amazon cart sidebar toggle, and Subscription Clean are covered automatically. Amazon and YouTube tests run against trimmed, anonymized pages captured from the live sites in `tests/fixtures/`. After reloading the unpacked extension, still check playback speed, Music tab, Tutorial Mode and One video at a time (two real videos in two tabs) on YouTube by hand, and glance at the live Subscriptions feed with Subscription Clean on.
 
 ## Known limitations
 

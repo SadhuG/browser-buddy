@@ -4,6 +4,7 @@
 
 ### Added
 
+- Music tab (YouTube). In the Playback speed panel, **♪ Music tab** makes the current browser tab play at 1×, while other YouTube tabs keep your speed. It lasts for every video in that tab until you close it, and a speed you pick in YouTube's player still holds for that video. **Keep playing**, shown in music mode and off by default, stops Tutorial mode from pausing that tab when you leave it, and takes it out of One video at a time: it neither pauses nor gets paused. The panel's speed chip is gone; the big number already shows your speed.
 - One video at a time (YouTube, off by default). Starting a video in one tab pauses the video playing in another. When the new video ends, its tab closes, or you leave it for another page, Browser Buddy tries to resume a video it paused. That tab must still show the same viewing of the same video (not reloaded or moved to another video), and the video must be able to play with sound. Otherwise, Browser Buddy tries the next waiting tab. Pausing a video yourself resumes nothing, even while an automatic resume is buffering. Turning the feature off clears any pending resume timeout. With three or more videos, choose whether the previous video or the first one comes back. Muted videos don't count, and Tutorial mode takes over while it's on.
 
 ### Fixed
