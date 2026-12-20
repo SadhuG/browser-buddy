@@ -98,3 +98,71 @@ test.describe('speed', () => {
 });
 
 
+test.describe('keep playing', () => {
+  const open = (context, id) => openStubVideo(context, { id, config: { media: { seconds: 30 } } });
+  const play = (page) => page.evaluate(() => document.querySelector('video').play());
+  const isPlaying = (page) => page.evaluate(() => !document.querySelector('video').paused);
+  // Leaving the tab, as Tutorial mode sees it (content.js listens for window blur).
+  const leave = (page) => page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  async function openPlaying(context, popup, id, { music = false, keepPlaying = false } = {}) {
+    const page = await open(context, id);
+    if (music) await setMusic(popup, await tabId(popup, id), true, keepPlaying);
+    await play(page);
+    await expect.poll(() => isPlaying(page)).toBe(true);
+    return page;
+  }
+
+  test('a music tab without keep playing still pauses on leave in Tutorial mode', async ({ context, popup }) => {
+    await setSetting(popup, 'tutorialMode', true);
+    const a = await openPlaying(context, popup, 'a1', { music: true });
+    await leave(a);
+    await expect.poll(() => isPlaying(a)).toBe(false);
+  });
+
+  test('keep playing: leaving the tab does not pause it in Tutorial mode', async ({ context, popup }) => {
+    await setSetting(popup, 'tutorialMode', true);
+    const a = await openPlaying(context, popup, 'a1', { music: true, keepPlaying: true });
+    await leave(a);
+    await a.waitForTimeout(1000);
+    expect(await isPlaying(a)).toBe(true);
+  });
+
+  test.describe('with one video at a time', () => {
+    test.beforeEach(async ({ popup }) => { await setSetting(popup, 'oneVideoAtATime', true); });
+
+    test('keep playing: starting another video does not pause the music tab', async ({ context, popup }) => {
+      const a = await openPlaying(context, popup, 'a1', { music: true, keepPlaying: true });
+      const b = await openPlaying(context, popup, 'b1');
+      await b.waitForTimeout(1500);
+      expect(await isPlaying(a)).toBe(true);
+      expect(await isPlaying(b)).toBe(true);
+    });
+
+    test('keep playing: the music tab does not pause another video', async ({ context, popup }) => {
+      const b = await openPlaying(context, popup, 'b1');
+      await openPlaying(context, popup, 'a1', { music: true, keepPlaying: true });
+      await b.waitForTimeout(1500);
+      expect(await isPlaying(b)).toBe(true);
+    });
+
+    test('turning keep playing on releases a video waiting on this tab', async ({ context, popup }) => {
+      const a = await openPlaying(context, popup, 'a1');
+      const b = await openPlaying(context, popup, 'b1');
+      await expect.poll(() => isPlaying(a)).toBe(false);
+      await setMusic(popup, await tabId(popup, 'b1'), true, true);
+      await expect.poll(() => isPlaying(a)).toBe(true);
+      expect(await isPlaying(b)).toBe(true);
+    });
+
+    test('a waiting music tab turned to keep playing is not resumed later', async ({ context, popup }) => {
+      const a = await openPlaying(context, popup, 'a1');
+      const b = await openPlaying(context, popup, 'b1');
+      await expect.poll(() => isPlaying(a)).toBe(false);
+      await setMusic(popup, await tabId(popup, 'a1'), true, true);
+      await a.waitForTimeout(500);
+      await b.close();
+      await a.waitForTimeout(2000);
+      expect(await isPlaying(a)).toBe(false);
+    });
+  });
+});

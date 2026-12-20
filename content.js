@@ -98,7 +98,7 @@ window.addEventListener('blur', pauseVideo); window.addEventListener('focus', re
 function getVideoId(value) { try { const url = new URL(value); return url.hostname.includes('youtube.com') && url.pathname === '/watch' ? url.searchParams.get('v') : null; } catch (_) { return null; } }
 function isTutorialMode() { return !!currentVideoId && tutorialMode; }
 function videoElement() { const video = document.querySelector('video'); if (video !== lastVideo) { lastVideo = video; wasAutoPaused = false; speedTracker.reset(); } return video; }
-function pauseVideo() { if (!isTutorialMode()) return; const video = videoElement(); if (video && !video.paused) { video.pause(); wasAutoPaused = true; } }
+function pauseVideo() { if (!isTutorialMode() || keepsPlaying()) return; const video = videoElement(); if (video && !video.paused) { video.pause(); wasAutoPaused = true; } }
 function resumeVideo() { if (!isTutorialMode() || !wasAutoPaused) return; const video = videoElement(); if (video?.paused) video.play().catch(() => {}); wasAutoPaused = false; }
 
 // "Your touch wins" for speed: a rate the user picks in YouTube's player holds for that
@@ -150,14 +150,21 @@ function applySettings() {
 function setMusicState(next) {
   const state = { music: !!next?.music, keepPlaying: !!next?.music && !!next?.keepPlaying };
   if (state.music !== musicState.music) { speedTracker.clear('speed'); lastUserInput = -Infinity; }
+  const wasActive = oneVideoActive();
   musicState = state;
   applySettings();
+  // Opting out while the worker knows this tab: it's done here, so a video waiting on it comes back
+  // and this tab leaves the queue. Opting back in reports a video that's already playing.
+  if (wasActive && !oneVideoActive() && documentReported) chrome.runtime.sendMessage({ type: 'ONE_VIDEO_EVENT', event: 'left' }).catch(() => {});
+  syncOneVideo();
 }
 if (isYoutubePage) chrome.runtime.sendMessage({ type: 'GET_MUSIC_TAB' }, (reply) => { if (!chrome.runtime.lastError && reply) setMusicState(reply); });
 
 // One video at a time: report this tab's audible playback to the service worker, which pauses
 // and resumes tabs (lib/one-video.js). Tutorial mode wins: while it's on, this stands down.
-const oneVideoActive = () => isYoutubePage && settings.oneVideoAtATime && !settings.tutorialMode;
+// Keep playing in a music tab opts this tab out entirely: it neither pauses nor gets paused.
+const keepsPlaying = () => musicState.music && musicState.keepPlaying;
+const oneVideoActive = () => isYoutubePage && settings.oneVideoAtATime && !settings.tutorialMode && !keepsPlaying();
 const isAudible = (video) => !video.muted && video.volume > 0;
 let reportedVideo = null; // the video this tab reported as started; null when not playing
 let endedTimer = null;
